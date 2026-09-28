@@ -875,7 +875,7 @@ export default function DashboardDetailClient({ initialData, filter, value, cate
   */
 
   return (
-    <main className="min-h-screen bg-slate-50 p-4 md:p-6 md:px-24  font-sans">
+    <main className="p-6 md:px-24 md:py-12 mx-auto bg-slate-50 w-full min-h-screen font-sans">
       <style>{`
         .custom-scrollbar::-webkit-scrollbar {
           height: 6px;

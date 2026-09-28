@@ -23,7 +23,7 @@ export type Pegawai = {
 export type PetaJabatanBUP = {
   id: number;
   nama_jabatan: string;
-  bup: number; 
+  bup: number;
 };
 
 type Props = {
@@ -262,11 +262,7 @@ function formatTanggal(dateString: string | null) {
 // ============================================================
 // FUNGSI KALKULASI MASA PENSIUN (DINAMIS DARI DB + FALLBACK)
 // ============================================================
-function hitungMasaPensiun(
-  tanggalLahir: string | null,
-  jabatan: string,
-  dataPetaJabatan: PetaJabatanBUP[] // Menerima data jabatan dari DB
-) {
+ function hitungMasaPensiun(tanggalLahir: string | null, jabatan: string, dataPetaJabatan: PetaJabatanBUP[]) {
   if (!tanggalLahir) {
     return {
       batasUmur: 0,
@@ -276,28 +272,12 @@ function hitungMasaPensiun(
     };
   }
 
-  let batasUmur = 58; // Default BUP BKN
   const jabatanLower = jabatan.trim().toLowerCase();
 
-  // 1. Cari data BUP berdasarkan nama jabatan dari database
-  const matchedJabatan = dataPetaJabatan.find(
-    (j) => j.nama_jabatan.trim().toLowerCase() === jabatanLower
-  );
+  const matchedJabatan = dataPetaJabatan.find((j) => j.nama_jabatan.trim().toLowerCase() === jabatanLower);
 
-  // 2. Terapkan nilai BUP jika ditemukan
-  if (matchedJabatan && matchedJabatan.bup > 0) {
-    batasUmur = matchedJabatan.bup;
-  }
-
-  // 3. FALLBACK PENGAMAN: Jika jabatan tidak match, atau di DB BUP-nya masih 
-  // tersetting default 58 / 0 (belum Anda update via CRUD), kita gunakan deteksi kata kunci.
-  if (!matchedJabatan || batasUmur === 58 || batasUmur === 0) {
-    if (jabatanLower.includes("utama") || jabatanLower === "kepala bbpvp makassar") {
-      batasUmur = 65; // Ahli Utama / Kepala
-    } else if (jabatanLower.includes("madya") || (jabatanLower.includes("instruktur") && jabatanLower.includes("ahli"))) {
-      batasUmur = 60; // Ahli Madya / Semua Instruktur Ahli (Pertama, Muda, Madya)
-    }
-  }
+  // Prioritas utama: database
+  const batasUmur = matchedJabatan?.bup ?? 58;
 
   const tglLahirDate = new Date(tanggalLahir);
 
@@ -311,6 +291,7 @@ function hitungMasaPensiun(
   }
 
   const tglPensiun = new Date(tglLahirDate.getFullYear() + batasUmur, tglLahirDate.getMonth(), tglLahirDate.getDate());
+
   const now = new Date();
 
   let diffMonths = (tglPensiun.getFullYear() - now.getFullYear()) * 12 + (tglPensiun.getMonth() - now.getMonth());
@@ -332,13 +313,27 @@ function hitungMasaPensiun(
   const sisaBulan = diffMonths % 12;
 
   let sisaTeks = "";
-  if (sisaTahun > 0) sisaTeks += `${sisaTahun} Thn `;
-  if (sisaBulan > 0) sisaTeks += `${sisaBulan} Bln`;
-  if (sisaTeks === "") sisaTeks = "< 1 Bln";
+
+  if (sisaTahun > 0) {
+    sisaTeks += `${sisaTahun} Thn `;
+  }
+
+  if (sisaBulan > 0) {
+    sisaTeks += `${sisaBulan} Bln`;
+  }
+
+  if (sisaTeks === "") {
+    sisaTeks = "< 1 Bln";
+  }
 
   const warna = sisaTahun < 1 ? "bg-orange-100 text-orange-700 border-orange-200" : "bg-emerald-50 text-emerald-700 border-emerald-200";
 
-  return { batasUmur, sisaTeks: sisaTeks.trim(), isPensiun: false, warna };
+  return {
+    batasUmur,
+    sisaTeks: sisaTeks.trim(),
+    isPensiun: false,
+    warna,
+  };
 }
 
 export default function TabelPegawaiClient({ data, dataPetaJabatan }: Props) {
@@ -540,7 +535,7 @@ export default function TabelPegawaiClient({ data, dataPetaJabatan }: Props) {
                     {groupedData[bidang].map((p: Pegawai, index: number) => {
                       // PENYESUAIAN PEMANGGILAN FUNGSI MASA PENSIUN (DENGAN DATA DB)
                       const pensiun = hitungMasaPensiun(p.tanggal_lahir, p.jabatan, dataPetaJabatan);
-                      
+
                       const sisaLalu = p.sisa_cuti_tahun_lalu || 0;
                       const tahunIni = p.cuti_tahun_ini || 0;
                       const totalCuti = sisaLalu + tahunIni;

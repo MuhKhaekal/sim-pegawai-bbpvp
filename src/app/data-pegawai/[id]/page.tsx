@@ -58,12 +58,22 @@ export default async function DetailPegawaiPage({ params }: { params: Promise<{ 
   const cRows = await sql`SELECT * FROM leave_records WHERE pegawai_id = ${pegawaiId} ORDER BY tahun DESC, bulan_angka DESC, created_at DESC`;
 
   // Kalkulasi BUP (Batas Usia Pensiun)
+  // Kalkulasi BUP berdasarkan master jabatan
+  // ==========================================
+  // KALKULASI BUP DARI MASTER JABATAN
+  // ==========================================
   const currentYear = new Date().getFullYear();
-  let batasUmur = 58;
-  if (p.status_kepegawaian !== "PPPK") {
-    if (p.jabatan?.includes("Utama")) batasUmur = 65;
-    else if (p.jabatan?.includes("Madya") || p.jabatan === "Kepala BBPVP Makassar") batasUmur = 60;
-  }
+
+  const jabatanRows = await sql`
+  SELECT
+    nama_jabatan,
+    bup
+  FROM peta_jabatan
+  WHERE LOWER(TRIM(nama_jabatan)) = LOWER(TRIM(${p.jabatan}))
+  LIMIT 1
+`;
+
+  const batasUmur = jabatanRows.length > 0 && jabatanRows[0].bup != null ? Number(jabatanRows[0].bup) : 58;
 
   const tglLahirDate = p.tanggal_lahir ? new Date(p.tanggal_lahir) : null;
   const thnLahir = tglLahirDate ? tglLahirDate.getFullYear() : currentYear;
@@ -109,25 +119,13 @@ export default async function DetailPegawaiPage({ params }: { params: Promise<{ 
     .sort((a, b) => b - a);
 
   return (
-    <div className="p-4 md:p-6 md:px-24 mx-auto space-y-6 bg-slate-50 min-h-screen">
+    <div className="p-6 md:px-24 md:py-12 mx-auto bg-slate-50 w-full">
       <style>{`
         @keyframes fadeUp { from { opacity: 0; transform: translateY(15px); } to { opacity: 1; transform: translateY(0); } }
         .animate-fade-up { animation: fadeUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards; opacity: 0; }
         .bento-card { background: white; border-radius: 1.5rem; border: 1px solid #f1f5f9; box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.05); }
       `}</style>
 
-      {/* HEADER NAVIGASI */}
-      <div className="animate-fade-up flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-2">
-        <div>
-          <h1 className="text-2xl lg:text-3xl font-black text-slate-800 tracking-tight">Detail Pegawai</h1>
-          <p className="text-slate-500 text-sm mt-1">Kelola data profil dan riwayat matriks cuti</p>
-        </div>
-        <div className="flex gap-2">
-          <Link href="/" className="px-5 py-2.5 bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 rounded-xl font-bold text-sm transition-all shadow-sm flex items-center gap-2">
-            Kembali
-          </Link>
-        </div>
-      </div>
 
       {/* 
         ==================================================
