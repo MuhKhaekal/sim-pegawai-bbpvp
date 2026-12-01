@@ -2,6 +2,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { hapusPegawai } from "./actions";
+import StatusPegawaiButton from "./StatusPegawaiButton";
 
 export type Pegawai = {
   id: number;
@@ -17,6 +18,7 @@ export type Pegawai = {
   status_kepegawaian: string;
   sisa_cuti_tahun_lalu: number;
   cuti_tahun_ini: number;
+  status_aktif: boolean;
 };
 
 // Tipe data untuk PangkatGolongan dari master data Anda
@@ -63,6 +65,7 @@ const URUTAN_BIDANG = [
   "Cleaning Services",
   "Teknisi",
   "Driver",
+  "Pegawai Non-Aktif",
 ];
 
 const DAFTAR_JABATAN = [
@@ -262,7 +265,7 @@ function formatTanggal(dateString: string | null) {
 // ============================================================
 // FUNGSI KALKULASI MASA PENSIUN (DINAMIS DARI DB + FALLBACK)
 // ============================================================
- function hitungMasaPensiun(tanggalLahir: string | null, jabatan: string, dataPetaJabatan: PetaJabatanBUP[]) {
+function hitungMasaPensiun(tanggalLahir: string | null, jabatan: string, dataPetaJabatan: PetaJabatanBUP[]) {
   if (!tanggalLahir) {
     return {
       batasUmur: 0,
@@ -349,8 +352,13 @@ export default function TabelPegawaiClient({ data, dataPetaJabatan }: Props) {
 
   const filteredData = data.filter((p) => {
     const keyword = searchTerm.toLowerCase();
+
+    const bidangTampilan = !p.status_aktif ? "Pegawai Non-Aktif" : p.bidang.replace("-- ", "");
+
     const cocokPencarian = p.nama.toLowerCase().includes(keyword) || p.nip.toLowerCase().includes(keyword) || p.jabatan.toLowerCase().includes(keyword);
-    const cocokBidang = filterBidang === "" || p.bidang.replace("-- ", "") === filterBidang;
+
+    const cocokBidang = filterBidang === "" || bidangTampilan === filterBidang;
+
     const cocokJabatan = filterJabatan === "" || p.jabatan === filterJabatan;
     const cocokPangkat = filterPangkat === "" || p.pangkat_golongan === filterPangkat;
 
@@ -360,14 +368,12 @@ export default function TabelPegawaiClient({ data, dataPetaJabatan }: Props) {
   const groupedData: Record<string, Pegawai[]> = {};
 
   filteredData.forEach((p) => {
-    let bidang = p.bidang;
-    if (bidang.includes("--")) {
-      bidang = bidang.replace("-- ", "");
-    }
+    const bidang = !p.status_aktif ? "Pegawai Non-Aktif" : p.bidang.replace("-- ", "");
 
     if (!groupedData[bidang]) {
       groupedData[bidang] = [];
     }
+
     groupedData[bidang].push(p);
   });
 
@@ -541,7 +547,7 @@ export default function TabelPegawaiClient({ data, dataPetaJabatan }: Props) {
                       const totalCuti = sisaLalu + tahunIni;
 
                       return (
-                        <tr key={p.id} className={`group border-b border-gray-100 hover:bg-blue-50/40 transition-colors ${index % 2 === 0 ? "bg-white" : "bg-gray-50/30"}`}>
+                        <tr key={p.id} className={`group border-b border-gray-100 hover:bg-blue-50/40 transition-colors ${!p.status_aktif ? "bg-rose-50/50" : index % 2 === 0 ? "bg-white" : "bg-gray-50/30"}`}>
                           <td className="px-4 py-2.5 align-top">
                             <Link
                               href={`/admin/data-pegawai/${p.id}`}
@@ -550,7 +556,10 @@ export default function TabelPegawaiClient({ data, dataPetaJabatan }: Props) {
                             >
                               <span className="text-sm font-bold text-gray-900 group-hover:text-[#15406A]">{p.nama}</span>
                               <span className="text-[11px] font-mono text-gray-500 tracking-wide mt-0.5">{p.nip}</span>
-                              <span className="text-[10px] font-semibold text-gray-400 mt-1 uppercase tracking-wider">{p.bidang}</span>
+                              <span className="text-[10px] font-semibold text-gray-400 mt-1 uppercase tracking-wider">{!p.status_aktif ? "Pegawai Non-Aktif" : p.bidang}</span>
+                              <span className={`mt-1 inline-flex w-fit rounded-full px-2 py-0.5 text-[9px] font-bold ${p.status_aktif ? "bg-emerald-50 text-emerald-700" : "bg-rose-100 text-rose-700"}`}>
+                                {p.status_aktif ? "AKTIF" : "NONAKTIF"}
+                              </span>
                             </Link>
                           </td>
 
@@ -618,7 +627,8 @@ export default function TabelPegawaiClient({ data, dataPetaJabatan }: Props) {
                           </td>
 
                           <td className="px-4 py-2.5 align-middle text-right">
-                            <div className="flex justify-end gap-1.5 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 transition-opacity duration-200">
+                            <div className="flex flex-wrap justify-end gap-1.5 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 transition-opacity duration-200">
+                              <StatusPegawaiButton pegawaiId={p.id} nama={p.nama} statusAktif={p.status_aktif} />
                               <Link href={`/admin/edit-pegawai/${p.id}`} className="p-1.5 text-blue-600 bg-blue-50 hover:bg-blue-600 hover:text-white rounded border border-blue-100 transition-colors tooltip" title="Edit Data">
                                 <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path>

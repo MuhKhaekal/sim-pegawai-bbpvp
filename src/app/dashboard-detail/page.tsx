@@ -32,7 +32,7 @@ export default async function DashboardDetailPage({
   const baseSearch = params.baseSearch || "";
 
   const pegawaiRows =
-    await sql`SELECT * FROM data_pegawai ORDER BY nama ASC`;
+    await sql`SELECT * FROM data_pegawai WHERE status_aktif = TRUE ORDER BY nama ASC`;
 
   const leaveRows =
     await sql`SELECT * FROM leave_records ORDER BY tahun DESC, bulan_angka DESC, created_at DESC`;

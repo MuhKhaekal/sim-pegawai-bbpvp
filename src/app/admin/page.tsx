@@ -14,6 +14,7 @@ export default async function DashboardPage() {
       jabatan, tmt_jabatan_terakhir, status_kepegawaian, created_at,
       tempat_lahir, tanggal_lahir, sisa_cuti_tahun_lalu, cuti_tahun_ini
     FROM data_pegawai
+    WHERE status_aktif = TRUE
     ORDER BY created_at DESC
   `;
 

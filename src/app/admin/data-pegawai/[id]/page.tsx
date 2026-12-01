@@ -54,6 +54,14 @@ export default async function DetailPegawaiPage({ params }: { params: Promise<{ 
   }
   const p = pRows[0];
 
+  // Ambil riwayat perubahan status pegawai
+  const statusRows = await sql`
+    SELECT id, status_aktif, tanggal_berlaku, keterangan, created_at
+    FROM riwayat_status_pegawai
+    WHERE pegawai_id = ${pegawaiId}
+    ORDER BY tanggal_berlaku DESC, created_at DESC
+  `;
+
   // Ambil Riwayat Cuti
   const cRows = await sql`SELECT * FROM leave_records WHERE pegawai_id = ${pegawaiId} ORDER BY tahun DESC, bulan_angka DESC, created_at DESC`;
 
@@ -158,8 +166,9 @@ export default async function DetailPegawaiPage({ params }: { params: Promise<{ 
 
           <div className="flex-1 text-center sm:text-left space-y-3 w-full">
             <div>
-              <div className="inline-block px-2 py-1 bg-blue-100 text-blue-700 text-[10px] font-bold uppercase tracking-wider rounded-md mb-2">
-                {p.status_kepegawaian} • {p.pangkat_golongan || "-"}
+              <div className="flex flex-wrap gap-2 mb-2">
+                <span className="inline-block px-2 py-1 bg-blue-100 text-blue-700 text-[10px] font-bold uppercase tracking-wider rounded-md">{p.status_kepegawaian} • {p.pangkat_golongan || "-"}</span>
+                <span className={`inline-block px-2 py-1 text-[10px] font-bold uppercase tracking-wider rounded-md ${p.status_aktif ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-700"}`}>{p.status_aktif ? "Pegawai Aktif" : "Pegawai Nonaktif"}</span>
               </div>
               <h2 className="text-xl font-black text-slate-800 leading-tight">{p.nama}</h2>
               <p className="text-slate-500 font-mono text-sm mt-0.5">{p.nip}</p>
@@ -224,6 +233,34 @@ export default async function DetailPegawaiPage({ params }: { params: Promise<{ 
           </div>
         </div>
       </div>
+
+      <section className="bento-card p-6 md:p-8 delay-150 animate-fade-up">
+        <div className="flex items-center justify-between gap-3 mb-5">
+          <div>
+            <h2 className="text-lg font-black text-slate-800">Riwayat Status Pegawai</h2>
+            <p className="text-sm text-slate-500 mt-1">Catatan perubahan status aktif dan nonaktif pegawai.</p>
+          </div>
+          <span className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-600">{statusRows.length} Riwayat</span>
+        </div>
+        {statusRows.length === 0 ? (
+          <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">Belum ada riwayat status.</p>
+        ) : (
+          <div className="space-y-3">
+            {statusRows.map((row) => (
+              <div key={row.id} className="flex flex-col sm:flex-row sm:items-start justify-between gap-2 rounded-xl border border-slate-200 p-4">
+                <div>
+                  <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-bold ${row.status_aktif ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-700"}`}>{row.status_aktif ? "Aktif" : "Nonaktif"}</span>
+                  <p className="mt-2 text-sm text-slate-700">{row.keterangan || "-"}</p>
+                </div>
+                <div className="shrink-0 text-xs text-slate-500 sm:text-right">
+                  <p>Berlaku: {formatTanggalLengkap(row.tanggal_berlaku)}</p>
+                  <p className="mt-1">Dicatat: {formatTanggalHistory(row.created_at)}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
 
       {/* 
         ==================================================

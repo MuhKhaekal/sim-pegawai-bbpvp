@@ -24,7 +24,7 @@ export default async function DashboardPegawai() {
   `;
 
   // 3. Menarik data pegawai dari database
-  const rows = await sql`SELECT * FROM data_pegawai ORDER BY nama ASC`;
+  const rows = await sql`SELECT * FROM data_pegawai WHERE status_aktif = TRUE ORDER BY nama ASC`;
 
   return (
     <div className="p-8 max-w-7xl mx-auto">

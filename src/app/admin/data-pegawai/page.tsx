@@ -15,7 +15,7 @@ export default async function DataPegawaiAdminPage() {
       COALESCE(pg.pangkat_golongan, p.pangkat_golongan, '-') AS pangkat_golongan,
       COALESCE(b.nama_bidang, p.bidang, '-') AS bidang,
       p.tmt_pangkat_terakhir, p.tmt_jabatan_terakhir, p.status_kepegawaian,
-      p.created_at, p.sisa_cuti_tahun_lalu, p.cuti_tahun_ini
+      p.created_at, p.sisa_cuti_tahun_lalu, p.cuti_tahun_ini, p.status_aktif
     FROM data_pegawai p
     LEFT JOIN peta_jabatan j ON j.id = p.jabatan_id
     LEFT JOIN pangkat_golongan pg ON pg.id = p.pangkat_golongan_id
@@ -42,6 +42,7 @@ export default async function DataPegawaiAdminPage() {
     status_kepegawaian: String(r.status_kepegawaian ?? "-"),
     sisa_cuti_tahun_lalu: Number(r.sisa_cuti_tahun_lalu ?? 0),
     cuti_tahun_ini: Number(r.cuti_tahun_ini ?? 0),
+    status_aktif: r.status_aktif !== false,
   }));
 
   const dataPetaJabatan: PetaJabatanBUP[] = rowsJabatan.map((r) => ({

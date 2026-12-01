@@ -109,17 +109,26 @@ export async function tambahPegawai(formData: FormData) {
     throw new Error("Status kepegawaian tidak sesuai dengan pangkat/golongan yang dipilih.");
   }
 
-  await sql`
+  const inserted = await sql`
     INSERT INTO data_pegawai (
       nama, nip, tempat_lahir, tanggal_lahir, bidang, pangkat_golongan,
       tmt_pangkat_terakhir, jabatan, tmt_jabatan_terakhir, status_kepegawaian,
-      sisa_cuti_tahun_lalu, cuti_tahun_ini, jabatan_id, pangkat_golongan_id, bidang_unit_kerja_id
+      sisa_cuti_tahun_lalu, cuti_tahun_ini, jabatan_id, pangkat_golongan_id, bidang_unit_kerja_id,
+      status_aktif
     ) VALUES (
       ${nama}, ${nip}, ${tempatLahir}, ${tanggalLahir}, ${bidang.nama_bidang}, ${pangkat.pangkat_golongan},
       ${tmtPangkat}, ${jabatan.nama_jabatan}, ${tmtJabatan}, ${status},
-      ${sisaLalu}, ${cutiKini}, ${jabatanId}, ${pangkatId}, ${bidangId}
+      ${sisaLalu}, ${cutiKini}, ${jabatanId}, ${pangkatId}, ${bidangId}, TRUE
     )
+    RETURNING id
   `;
+
+  if (inserted[0]?.id) {
+    await sql`
+      INSERT INTO riwayat_status_pegawai (pegawai_id, status_aktif, tanggal_berlaku, keterangan)
+      VALUES (${Number(inserted[0].id)}, TRUE, CURRENT_DATE, 'Status awal saat pegawai ditambahkan.')
+    `;
+  }
 
   revalidatePegawai();
   return { success: true, message: "Data pegawai berhasil ditambahkan." };
@@ -661,5 +670,65 @@ export async function updateKuotaCutiPegawai(
       success: false,
       message: error instanceof Error ? error.message : "Gagal memperbarui kuota cuti.",
     };
+  }
+}
+// ==========================================
+// E. UBAH STATUS AKTIF / NONAKTIF PEGAWAI
+// ==========================================
+export async function ubahStatusPegawai(
+  pegawaiId: number,
+  statusAktif: boolean,
+  tanggalBerlaku: string,
+  keterangan: string
+) {
+  await requireAdmin();
+
+  if (!Number.isInteger(pegawaiId) || pegawaiId <= 0) {
+    return { success: false, message: "ID pegawai tidak valid." };
+  }
+  if (typeof statusAktif !== "boolean") {
+    return { success: false, message: "Status pegawai tidak valid." };
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(tanggalBerlaku) || Number.isNaN(Date.parse(`${tanggalBerlaku}T00:00:00`))) {
+    return { success: false, message: "Tanggal berlaku tidak valid." };
+  }
+  const alasan = keterangan.trim();
+  if (!statusAktif && !alasan) {
+    return { success: false, message: "Keterangan wajib diisi untuk menonaktifkan pegawai." };
+  }
+
+  try {
+    const result = await sql`
+      WITH updated AS (
+        UPDATE data_pegawai
+        SET status_aktif = ${statusAktif}
+        WHERE id = ${pegawaiId}
+          AND status_aktif IS DISTINCT FROM ${statusAktif}
+        RETURNING id
+      )
+      INSERT INTO riwayat_status_pegawai (
+        pegawai_id, status_aktif, tanggal_berlaku, keterangan
+      )
+      SELECT
+        id, ${statusAktif}, ${tanggalBerlaku}::date,
+        ${statusAktif ? (alasan || "Pegawai diaktifkan kembali.") : alasan}
+      FROM updated
+      RETURNING id
+    `;
+
+    if (!result.length) {
+      const existing = await sql`SELECT id FROM data_pegawai WHERE id = ${pegawaiId}`;
+      if (!existing.length) return { success: false, message: "Pegawai tidak ditemukan." };
+      return { success: false, message: `Pegawai sudah berstatus ${statusAktif ? "aktif" : "nonaktif"}.` };
+    }
+
+    revalidatePegawai(pegawaiId);
+    revalidatePath("/dashboard");
+    revalidatePath("/dashboard-detail");
+    revalidatePath("/");
+    return { success: true, message: `Status pegawai berhasil diubah menjadi ${statusAktif ? "Aktif" : "Nonaktif"}.` };
+  } catch (error) {
+    console.error("Gagal mengubah status pegawai:", error);
+    return { success: false, message: "Gagal menyimpan perubahan status pegawai." };
   }
 }
