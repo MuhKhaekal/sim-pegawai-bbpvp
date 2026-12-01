@@ -1,3 +1,4 @@
+
 import { neon } from "@neondatabase/serverless";
 import { NextResponse } from "next/server";
 
@@ -7,6 +8,7 @@ export async function GET() {
   try {
     const sql = neon(process.env.DATABASE_URL!);
 
+    // Hanya mengambil pegawai yang masih aktif
     const rows = await sql`
       SELECT
         p.id,
@@ -18,6 +20,7 @@ export async function GET() {
         COALESCE(j.nama_jabatan, p.jabatan) AS jabatan,
         p.tmt_jabatan_terakhir,
         p.status_kepegawaian,
+        p.status_aktif,
         p.jabatan_id,
         p.pangkat_golongan_id,
         p.bidang_unit_kerja_id,
@@ -25,11 +28,12 @@ export async function GET() {
         p.tempat_lahir,
         p.tanggal_lahir,
         p.sisa_cuti_tahun_lalu,
-        cuti_tahun_ini
+        p.cuti_tahun_ini
       FROM data_pegawai p
       LEFT JOIN peta_jabatan j ON j.id = p.jabatan_id
       LEFT JOIN pangkat_golongan pg ON pg.id = p.pangkat_golongan_id
       LEFT JOIN bidang_unit_kerja b ON b.id = p.bidang_unit_kerja_id
+      WHERE p.status_aktif = TRUE
       ORDER BY p.created_at DESC
     `;
 
@@ -51,7 +55,6 @@ export async function GET() {
 
     for (const cuti of leaveRows) {
       const pegawaiId = Number(cuti.pegawai_id);
-
       const existing = leaveMap.get(pegawaiId);
 
       if (existing) {
@@ -63,9 +66,22 @@ export async function GET() {
 
     const data = rows.map((pegawai) => ({
       id: Number(pegawai.id),
-      jabatan_id: pegawai.jabatan_id == null ? null : Number(pegawai.jabatan_id),
-      pangkat_golongan_id: pegawai.pangkat_golongan_id == null ? null : Number(pegawai.pangkat_golongan_id),
-      bidang_unit_kerja_id: pegawai.bidang_unit_kerja_id == null ? null : Number(pegawai.bidang_unit_kerja_id),
+
+      jabatan_id:
+        pegawai.jabatan_id == null
+          ? null
+          : Number(pegawai.jabatan_id),
+
+      pangkat_golongan_id:
+        pegawai.pangkat_golongan_id == null
+          ? null
+          : Number(pegawai.pangkat_golongan_id),
+
+      bidang_unit_kerja_id:
+        pegawai.bidang_unit_kerja_id == null
+          ? null
+          : Number(pegawai.bidang_unit_kerja_id),
+
       nama: String(pegawai.nama),
       nip: String(pegawai.nip),
       bidang: String(pegawai.bidang),
@@ -86,6 +102,9 @@ export async function GET() {
       status_kepegawaian: String(
         pegawai.status_kepegawaian
       ),
+
+      // Status keaktifan pegawai
+      status_aktif: Boolean(pegawai.status_aktif),
 
       created_at:
         pegawai.created_at === null
